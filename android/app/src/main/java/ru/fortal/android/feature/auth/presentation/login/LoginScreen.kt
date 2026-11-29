@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import ru.fortal.android.R
 import ru.fortal.android.core.ui.UiText
+import ru.fortal.android.domain.validation.AuthValidator
 
 @Composable
 fun LoginScreen(
@@ -111,8 +112,10 @@ fun LoginScreen(
                 )
             },
             enabled = !isLoading &&
-                    login.isNotBlank() &&
-                    password.isNotBlank(),
+                    AuthValidator.isValidLogin(
+                        login = login,
+                        password = password
+                    ),
             modifier = Modifier.fillMaxWidth()
         ) {
             if (isLoading) {

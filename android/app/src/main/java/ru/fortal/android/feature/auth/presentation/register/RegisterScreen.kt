@@ -16,6 +16,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import ru.fortal.android.R
 import ru.fortal.android.core.ui.UiText
+import ru.fortal.android.domain.validation.AuthValidator
 
 @Composable
 fun RegisterScreen(
@@ -27,22 +28,6 @@ fun RegisterScreen(
     var username by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-
-    val normalizedUsername = username.trim()
-    val normalizedEmail = email.trim()
-
-    val usernameValid = normalizedUsername.matches(
-        Regex("^[a-zA-Z0-9_.-]{4,32}$")
-    )
-
-    val allowedPasswordCharacters =
-        "abcdefghijklmnopqrstuvwxyz" +
-                "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
-                "0123456789_.-?/\\%*@\$#~!()"
-
-    val passwordValid =
-        password.length in 8..72 &&
-                password.all { it in allowedPasswordCharacters }
 
     Column(
         modifier = Modifier
@@ -130,15 +115,17 @@ fun RegisterScreen(
         Button(
             onClick = {
                 onRegister(
-                    normalizedUsername,
-                    normalizedEmail,
+                    username.trim(),
+                    email.trim(),
                     password
                 )
             },
             enabled = !isLoading &&
-                    usernameValid &&
-                    normalizedEmail.isNotBlank() &&
-                    passwordValid,
+                    AuthValidator.isValidRegistration(
+                        username = username,
+                        email = email,
+                        password = password
+                    ),
             modifier = Modifier.fillMaxWidth()
         ) {
             if (isLoading) {

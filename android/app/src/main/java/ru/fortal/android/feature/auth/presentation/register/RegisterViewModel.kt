@@ -6,8 +6,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import ru.fortal.android.domain.model.AuthError
 import ru.fortal.android.domain.model.AuthResult
 import ru.fortal.android.domain.usecase.RegisterUseCase
+import ru.fortal.android.domain.validation.AuthValidator
 import javax.inject.Inject
 
 @HiltViewModel
@@ -29,13 +31,25 @@ class RegisterViewModel @Inject constructor(
     ) {
         if (_uiState.value == RegisterUiState.Loading) return
 
+        if (!AuthValidator.isValidRegistration(
+                username,
+                email,
+                password
+            )
+        ) {
+            _uiState.value = RegisterUiState.Error(
+                AuthError.ValidationError
+            )
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = RegisterUiState.Loading
 
             when (
                 val result = registerUseCase(
-                    username = username,
-                    email = email,
+                    username = username.trim(),
+                    email = email.trim(),
                     password = password
                 )
             ) {
