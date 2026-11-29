@@ -1,19 +1,21 @@
-package ru.fortal.android.domain.usecases
+package ru.fortal.android.domain.usecase
 
 import ru.fortal.android.domain.model.AuthResult
 import ru.fortal.android.domain.model.AuthSession
 import ru.fortal.android.domain.repository.AuthRepository
 import javax.inject.Inject
 
-class LoginUseCase @Inject constructor(
+class RegisterUseCase @Inject constructor(
     private val authRepository: AuthRepository
 ) {
     suspend operator fun invoke(
-        login: String,
+        username: String,
+        email: String,
         password: String
     ): AuthResult<AuthSession> {
-        return authRepository.login(
-            login = login,
+        return authRepository.register(
+            username = username,
+            email = email,
             password = password
         )
     }

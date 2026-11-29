@@ -14,6 +14,8 @@ import ru.fortal.android.data.remote.user.UserApi
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
+import okhttp3.logging.HttpLoggingInterceptor
+
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
@@ -31,7 +33,11 @@ object NetworkModule {
     fun provideHttpClient(
         authInterceptor: AuthInterceptor
     ): OkHttpClient {
+        val loggingInterceptor = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BODY
+        }
         return OkHttpClient.Builder()
+            .addInterceptor(loggingInterceptor)
             .addInterceptor(authInterceptor)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -72,5 +78,5 @@ object NetworkModule {
         return retrofit.create(UserApi::class.java)
     }
 
-    private const val BASE_URL = "http://10.0.2.2:8080/"
+    private const val BASE_URL = "http://10.114.1.62:8080/"
 }

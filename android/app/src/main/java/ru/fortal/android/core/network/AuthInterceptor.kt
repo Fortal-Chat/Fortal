@@ -5,17 +5,18 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.Response
 import ru.fortal.android.domain.security.TokenStorage
+import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class AuthInterceptor (
+class AuthInterceptor @Inject constructor(
     private val tokenStorage: TokenStorage
 ): Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
         val path = originalRequest.url.encodedPath
 
-        if(path == "/auth/login" || path == "/auth/register") {
+        if (path.endsWith("/auth/login") || path.endsWith("/auth/register")) {
             return chain.proceed(originalRequest)
         }
 

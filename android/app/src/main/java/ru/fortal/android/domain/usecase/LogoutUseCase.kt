@@ -1,4 +1,4 @@
-package ru.fortal.android.domain.usecases
+package ru.fortal.android.domain.usecase
 
 import ru.fortal.android.domain.repository.SessionRepository
 import javax.inject.Inject
