@@ -13,12 +13,15 @@ import ru.fortal.android.domain.model.AuthError
 import ru.fortal.android.domain.model.AuthResult
 import ru.fortal.android.domain.model.AuthSession
 import ru.fortal.android.domain.repository.AuthRepository
+import ru.fortal.android.domain.security.TokenStorage
 import javax.inject.Inject
 
 class AuthRepositoryImpl @Inject constructor(
     private val authApi: AuthApi,
-    private val json: Json
+    private val json: Json,
+    private val tokenStorage: TokenStorage
 ): AuthRepository {
+
     override suspend fun login(
         login: String,
         password: String
@@ -60,6 +63,8 @@ class AuthRepositoryImpl @Inject constructor(
                     ?: return AuthResult.Failure(
                     AuthError.UnknownError
                 )
+
+                tokenStorage.saveToken(body.token)
 
                 AuthResult.Success(
                     AuthSession(
