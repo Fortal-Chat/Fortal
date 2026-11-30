@@ -1,5 +1,6 @@
 package ru.fortal.android.feature.auth.presentation.register
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -147,5 +148,43 @@ class RegisterViewModelTest {
         viewModel.clearError()
 
         assertEquals(RegisterUiState.Idle, viewModel.uiState.value)
+    }
+
+
+    @Test
+    fun `duplicate registration requests are ignored`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        repository.registerGate = gate
+
+        val viewModel = createViewModel()
+
+        viewModel.register(
+            "alice",
+            "alice@example.com",
+            "password123"
+        )
+
+        viewModel.register(
+            "alice",
+            "alice@example.com",
+            "password123"
+        )
+
+        assertEquals(
+            RegisterUiState.Loading,
+            viewModel.uiState.value
+        )
+
+        runCurrent()
+
+        assertEquals(1, repository.registerCalls)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(
+            RegisterUiState.Success("alice"),
+            viewModel.uiState.value
+        )
     }
 }

@@ -14,9 +14,14 @@ class AuthInterceptor @Inject constructor(
 ): Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
-        val path = originalRequest.url.encodedPath
+        val requiresAuthentication = when (
+            originalRequest.url.encodedPath
+        ) {
+            "/users/me" -> true
+            else -> false
+        }
 
-        if (path.endsWith("/auth/login") || path.endsWith("/auth/register")) {
+        if(!requiresAuthentication){
             return chain.proceed(originalRequest)
         }
 

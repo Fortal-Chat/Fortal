@@ -1,5 +1,6 @@
 package ru.fortal.android.feature.auth.presentation.session
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -149,5 +150,44 @@ class SessionViewModelTest {
             viewModel.uiState.value
         )
     }
+
+
+    @Test
+    fun `logout cancels pending session restoration`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        repository.restoreGate = gate
+
+        val viewModel = createViewModel()
+
+        // Запускаем восстановление, но не завершаем запрос
+        runCurrent()
+
+        assertEquals(1, repository.restoreCalls)
+        assertEquals(
+            SessionUiState.Checking,
+            viewModel.uiState.value
+        )
+
+        // Пользователь выходит во время восстановления
+        viewModel.logout()
+
+        runCurrent()
+
+        assertEquals(1, repository.logoutCalls)
+        assertEquals(
+            SessionUiState.Unauthenticated,
+            viewModel.uiState.value
+        )
+
+        // Старый запрос больше не должен влиять на состояние
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(
+            SessionUiState.Unauthenticated,
+            viewModel.uiState.value
+        )
+    }
+
 
 }

@@ -38,6 +38,7 @@ class FakeAuthRepository : AuthRepository {
         private set
 
     var loginGate: CompletableDeferred<Unit>? = null
+    var registerGate: CompletableDeferred<Unit>? = null
 
     override suspend fun login(
         login: String,
@@ -55,6 +56,7 @@ class FakeAuthRepository : AuthRepository {
         password: String
     ): AuthResult<AuthSession> {
         registerCalls++
+        registerGate?.await()
         lastUsername = username
         return registerResult
     }

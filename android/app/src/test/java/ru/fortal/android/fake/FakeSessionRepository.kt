@@ -1,5 +1,6 @@
 package ru.fortal.android.fake
 
+import kotlinx.coroutines.CompletableDeferred
 import ru.fortal.android.domain.model.AuthResult
 import ru.fortal.android.domain.model.UserProfile
 import ru.fortal.android.domain.repository.SessionRepository
@@ -22,8 +23,13 @@ class FakeSessionRepository : SessionRepository {
     var logoutCalls = 0
         private set
 
+    var restoreGate: CompletableDeferred<Unit>? = null
+
     override suspend fun restoreSession(): AuthResult<UserProfile> {
         restoreCalls++
+
+        restoreGate?.await()
+
         return restoreResult
     }
 

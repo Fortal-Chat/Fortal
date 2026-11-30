@@ -102,7 +102,7 @@ class AndroidTokenStorage @Inject constructor(
         )
         //Проверяется, что длина массива больше 12 байт
         // иначе там нет iv, данные сломаны
-        if(payload.size <= IV_LENGTH_BYTES) {
+        if (payload.size <= IV_LENGTH_BYTES + TAG_LENGTH_BYTES) {
             throw GeneralSecurityException(
                 "Invalid encrypted token"
             )
@@ -124,9 +124,14 @@ class AndroidTokenStorage @Inject constructor(
         //проверочный тег - число которое гарантирует что зашифрованные данные никто не изменил
         val cipher = Cipher.getInstance(TRANSFORMATION)
 
+        val securityKey = getExistingSecurityKey()
+            ?: throw GeneralSecurityException(
+                "Encryption key is missing"
+            )
+
         cipher.init(
             Cipher.DECRYPT_MODE,
-            getOrCreateSecurityKey(),
+            securityKey,
             GCMParameterSpec(TAG_LENGTH_BITS, iv)
         )
 
@@ -186,6 +191,19 @@ class AndroidTokenStorage @Inject constructor(
         }
     }
 
+    private fun getExistingSecurityKey(): SecretKey? {
+        synchronized(KEY_LOCK) {
+            val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE)
+            keyStore.load(null)
+
+            return keyStore.getKey(
+                KEY_ALIAS,
+                null
+            ) as? SecretKey
+        }
+    }
+
+
     private companion object {
         const val KEY_ALIAS = "fortal_access_token_key"
 
@@ -196,6 +214,9 @@ class AndroidTokenStorage @Inject constructor(
         const val IV_LENGTH_BYTES = 12
 
         const val TAG_LENGTH_BITS = 128
+
+        const val TAG_LENGTH_BYTES = TAG_LENGTH_BITS / 8
+
         val KEY_LOCK = Any()
     }
 }
