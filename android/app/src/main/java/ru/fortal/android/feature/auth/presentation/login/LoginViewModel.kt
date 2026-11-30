@@ -32,9 +32,10 @@ class LoginViewModel @Inject constructor(
             return
         }
 
-        viewModelScope.launch {
-            _uiState.value = LoginUiState.Loading
+        // Состояние меняется синхронно до запуска корутины
+        _uiState.value = LoginUiState.Loading
 
+        viewModelScope.launch {
             when (val result = loginUseCase(login.trim(), password)) {
                 is AuthResult.Success -> {
                     _uiState.value = LoginUiState.Success(

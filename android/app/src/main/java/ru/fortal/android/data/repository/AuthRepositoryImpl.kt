@@ -79,6 +79,8 @@ class AuthRepositoryImpl @Inject constructor(
                     errorBody?.let {
                         json.decodeFromString<ApiErrorResponse>(it).error.code
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     null
                 }

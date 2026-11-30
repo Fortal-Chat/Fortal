@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -23,15 +24,29 @@ class SessionViewModel @Inject constructor(
 
     val uiState = _uiState.asStateFlow()
 
+    private var restoreJob: Job? = null
+    private var operationId = 0L
+
     init {
         restoreSession()
     }
 
     fun restoreSession() {
-        viewModelScope.launch {
-            _uiState.value = SessionUiState.Checking
+        if (_uiState.value == SessionUiState.LoggingOut) return
 
-            when (val result = restoreSessionUseCase()) {
+        restoreJob?.cancel()
+
+        val currentOperation = ++operationId
+
+        _uiState.value = SessionUiState.Checking
+
+        restoreJob = viewModelScope.launch {
+            val result = restoreSessionUseCase()
+
+            // Игнорируем результат устаревшей операции
+            if (currentOperation != operationId) return@launch
+
+            when (result) {
                 is AuthResult.Success -> {
                     _uiState.value = SessionUiState.Authenticated(
                         username = result.data.username
@@ -53,15 +68,29 @@ class SessionViewModel @Inject constructor(
     }
 
     fun onAuthenticated(username: String) {
+        if (_uiState.value == SessionUiState.LoggingOut) return
+
+        operationId++
+
+        // Отменяем незавершённый запрос
+        restoreJob?.cancel()
+        restoreJob = null
+
         _uiState.value = SessionUiState.Authenticated(
             username = username
         )
     }
 
     fun logout() {
-        viewModelScope.launch {
-            _uiState.value = SessionUiState.LoggingOut
+        if (_uiState.value == SessionUiState.LoggingOut) return
 
+        operationId++
+        restoreJob?.cancel()
+        restoreJob = null
+
+        _uiState.value = SessionUiState.LoggingOut
+
+        viewModelScope.launch {
             try {
                 logoutUseCase()
                 _uiState.value = SessionUiState.Unauthenticated

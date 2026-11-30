@@ -43,9 +43,9 @@ class RegisterViewModel @Inject constructor(
             return
         }
 
-        viewModelScope.launch {
-            _uiState.value = RegisterUiState.Loading
+        _uiState.value = RegisterUiState.Loading
 
+        viewModelScope.launch {
             when (
                 val result = registerUseCase(
                     username = username.trim(),
