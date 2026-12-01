@@ -5,15 +5,14 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!--
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude
+            domain="file"
+            path="datastore/secure_token.preferences_pb" />
     </cloud-backup>
-    <!--
+
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude
+            domain="file"
+            path="datastore/secure_token.preferences_pb" />
     </device-transfer>
-    -->
 </data-extraction-rules>

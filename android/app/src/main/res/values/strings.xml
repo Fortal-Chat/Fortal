@@ -1,3 +1,36 @@
 <resources>
     <string name="app_name">Fortal</string>
+
+    <string name="auth_app_title">Fortal</string>
+    <string name="auth_login_title">Вход в аккаунт</string>
+    <string name="auth_register_title">Создать аккаунт</string>
+
+    <string name="auth_login_field">Логин или email</string>
+    <string name="auth_username_field">Имя пользователя</string>
+    <string name="auth_email_field">Email</string>
+    <string name="auth_password_field">Пароль</string>
+
+    <string name="auth_username_hint">4–32 символа: латиница, цифры, _, . и -</string>
+    <string name="auth_password_hint">8–72 символа, без пробелов и кириллицы</string>
+
+    <string name="auth_login_button">Войти</string>
+    <string name="auth_register_button">Зарегистрироваться</string>
+    <string name="auth_go_to_register">Нет аккаунта? Зарегистрироваться</string>
+    <string name="auth_go_to_login">Уже есть аккаунт? Войти</string>
+    <string name="auth_retry_button">Повторить</string>
+    <string name="auth_logout_button">Выйти из аккаунта</string>
+
+    <string name="auth_checking_session">Проверяем сессию…</string>
+
+    <string name="home_welcome">Добро пожаловать, %1$s!</string>
+
+    <string name="error_invalid_credentials">Неверный логин или пароль</string>
+    <string name="error_username_taken">Это имя пользователя уже занято</string>
+    <string name="error_email_taken">Этот email уже зарегистрирован</string>
+    <string name="error_validation">Проверьте введённые данные</string>
+    <string name="error_unauthorized">Сессия истекла. Войдите снова</string>
+    <string name="error_network">Нет соединения с сервером</string>
+    <string name="error_server">Ошибка сервера. Попробуйте позже</string>
+    <string name="error_unknown">Неизвестная ошибка. Попробуйте ещё раз</string>
+
 </resources>
