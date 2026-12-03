@@ -1,0 +1,70 @@
+package com.fortal.server.service;
+
+import com.fortal.server.dto.CommunityResponse;
+import com.fortal.server.repository.CommunityRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class CommunityService {
+    private final CommunityRepository communityRepository;
+
+    public CommunityService(
+            CommunityRepository communityRepository
+    ) {
+        this.communityRepository = communityRepository;
+    }
+
+    @Transactional
+    public CommunityResponse create(
+            UUID userId,
+            String name
+    ) {
+        if (name == null) {
+            throw new IllegalArgumentException(
+                    "Community name is required"
+            );
+        }
+
+        String normalizedName = name.trim();
+
+        if (normalizedName.length() < 2 ||
+                normalizedName.length() > 100) {
+            throw new IllegalArgumentException(
+                    "Community name must contain 2 to 100 characters"
+            );
+        }
+
+        UUID communityId = UUID.randomUUID();
+        UUID channelId = UUID.randomUUID();
+
+        communityRepository.saveCommunity(
+                communityId,
+                normalizedName,
+                userId
+        );
+
+        communityRepository.saveOwner(
+                communityId,
+                userId
+        );
+
+        communityRepository.saveDefaultChannel(
+                channelId,
+                communityId
+        );
+
+        return communityRepository.findById(communityId)
+                .orElseThrow(()-> new IllegalStateException(
+                        "Created community not found"
+                        ));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CommunityResponse> listForUser(UUID userId) {
+        return communityRepository.findAllByMember(userId);
+    }
+}
