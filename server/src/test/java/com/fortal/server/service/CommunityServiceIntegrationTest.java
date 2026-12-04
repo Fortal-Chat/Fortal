@@ -1,4 +1,3 @@
-
 package com.fortal.server.service;
 
 import com.fortal.server.BaseIntegrationTest;
