@@ -1,6 +1,8 @@
 package com.fortal.server.service;
 
 import com.fortal.server.dto.CommunityResponse;
+import com.fortal.server.exception.ForbiddenException;
+import com.fortal.server.exception.NotFoundException;
 import com.fortal.server.repository.CommunityRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,5 +68,35 @@ public class CommunityService {
     @Transactional(readOnly = true)
     public List<CommunityResponse> listForUser(UUID userId) {
         return communityRepository.findAllByMember(userId);
+    }
+
+    public void requireMember(
+            UUID communityId,
+            UUID userId
+    ) {
+        communityRepository.findRole(communityId, userId)
+                .orElseThrow(NotFoundException::new);
+    }
+
+    public void requireOwner(
+            UUID communityId,
+            UUID userId
+    ) {
+        String role = communityRepository.findRole(communityId, userId)
+                .orElseThrow(NotFoundException::new);
+        if(!"owner".equals(role)){
+            throw new ForbiddenException();
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public CommunityResponse getById(
+            UUID communityId,
+            UUID userId
+    ) {
+        requireMember(communityId, userId);
+
+        return communityRepository.findById(communityId)
+                .orElseThrow(NotFoundException::new);
     }
 }

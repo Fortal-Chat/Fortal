@@ -48,4 +48,17 @@ public class CommunityController {
                 )
         );
     }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<CommunityResponse> getById(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UUID userId
+    ) {
+        CommunityResponse community = communityService.getById(
+                id,
+                userId
+        );
+
+        return ResponseEntity.ok(community);
+    }
 }

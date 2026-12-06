@@ -229,6 +229,93 @@ class CommunityControllerTest extends BaseIntegrationTest {
         return id;
     }
 
+
+    @Test
+    void shouldGetCommunityForOwnerAndMember() throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+
+        UUID communityId = createCommunity(
+                ownerId,
+                "Fortal Team"
+        );
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_members (
+                    community_id, user_id, role
+                )
+                VALUES (?, ?, 'member')
+                """,
+                communityId,
+                memberId
+        );
+
+        for (UUID userId : java.util.List.of(ownerId, memberId)) {
+            mockMvc.perform(get("/communities/{id}", communityId)
+                            .header(
+                                    HttpHeaders.AUTHORIZATION,
+                                    bearer(userId)
+                            ))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id")
+                            .value(communityId.toString()))
+                    .andExpect(jsonPath("$.name")
+                            .value("Fortal Team"))
+                    .andExpect(jsonPath("$.owner_id")
+                            .value(ownerId.toString()))
+                    .andExpect(jsonPath("$.created_at").isString());
+        }
+    }
+
+    @Test
+    void shouldHideCommunityFromOutsiders() throws Exception {
+        UUID ownerId = createUser();
+        UUID outsiderId = createUser();
+
+        UUID communityId = createCommunity(ownerId, "Private");
+
+        mockMvc.perform(get("/communities/{id}", communityId)
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(outsiderId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        mockMvc.perform(get("/communities/{id}", UUID.randomUUID())
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        mockMvc.perform(get("/communities/not-a-uuid")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+    }
+
+    @Test
+    void shouldRequireAuthenticationForCommunityDetails()
+            throws Exception {
+        mockMvc.perform(get(
+                        "/communities/{id}",
+                        UUID.randomUUID()
+                ))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code")
+                        .value("unauthorized"));
+    }
+
+
     private String bearer(UUID userId) {
         return "Bearer " + jwtService.generateToken(userId);
     }
