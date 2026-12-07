@@ -25,20 +25,7 @@ public class CommunityService {
             UUID userId,
             String name
     ) {
-        if (name == null) {
-            throw new IllegalArgumentException(
-                    "Community name is required"
-            );
-        }
-
-        String normalizedName = name.trim();
-
-        if (normalizedName.length() < 2 ||
-                normalizedName.length() > 100) {
-            throw new IllegalArgumentException(
-                    "Community name must contain 2 to 100 characters"
-            );
-        }
+        String normalizedName = normalizeName(name);
 
         UUID communityId = UUID.randomUUID();
         UUID channelId = UUID.randomUUID();
@@ -98,5 +85,61 @@ public class CommunityService {
 
         return communityRepository.findById(communityId)
                 .orElseThrow(NotFoundException::new);
+    }
+
+    @Transactional
+    public CommunityResponse rename(
+            UUID communityId,
+            UUID userId,
+            String name
+    ) {
+        requireOwner(communityId, userId);
+
+        String normalizedName = normalizeName(name);
+
+        int updated = communityRepository.updateName(
+                communityId,
+                normalizedName
+        );
+        if(updated == 0) {
+            throw new NotFoundException();
+        }
+        return communityRepository.findById(communityId)
+                .orElseThrow(NotFoundException::new);
+    }
+
+    @Transactional
+    public void delete(
+            UUID communityId,
+            UUID userId
+    ) {
+        requireOwner(communityId, userId);
+
+        int deleted = communityRepository.deleteById(
+                communityId
+        );
+
+        if(deleted == 0) {
+            throw new NotFoundException();
+        }
+    }
+
+    private String normalizeName(String name) {
+        if (name == null) {
+            throw new IllegalArgumentException(
+                    "Community name is required"
+            );
+        }
+
+        String normalizedName = name.trim();
+
+        if (normalizedName.length() < 2 ||
+                normalizedName.length() > 100) {
+            throw new IllegalArgumentException(
+                    "Community name must contain 2 to 100 characters"
+            );
+        }
+
+        return normalizedName;
     }
 }

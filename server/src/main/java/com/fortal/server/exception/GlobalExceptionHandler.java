@@ -121,7 +121,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ErrorResponse> handleForbidden(
-            NotFoundException exception
+            ForbiddenException exception
     ) {
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)

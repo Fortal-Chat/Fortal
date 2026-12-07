@@ -316,6 +316,185 @@ class CommunityControllerTest extends BaseIntegrationTest {
     }
 
 
+    @Test
+    void shouldRenameCommunityAsOwner() throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId, "Old Name");
+
+        mockMvc.perform(patch("/communities/{id}", communityId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"name": "  New Name  "}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id")
+                        .value(communityId.toString()))
+                .andExpect(jsonPath("$.name").value("New Name"))
+                .andExpect(jsonPath("$.owner_id")
+                        .value(ownerId.toString()))
+                .andExpect(jsonPath("$.created_at").isString());
+
+        String savedName = jdbcTemplate.queryForObject(
+                "SELECT name FROM communities WHERE id = ?",
+                String.class,
+                communityId
+        );
+
+        assertEquals("New Name", savedName);
+    }
+
+
+    @Test
+    void shouldRejectRenameByNonOwner() throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+        UUID outsiderId = createUser();
+
+        UUID communityId = createCommunity(ownerId, "Original");
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_members
+                    (community_id, user_id, role)
+                VALUES (?, ?, 'member')
+                """,
+                communityId,
+                memberId
+        );
+
+        String json = """
+            {"name": "Changed"}
+            """;
+
+        mockMvc.perform(patch("/communities/{id}", communityId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(memberId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code")
+                        .value("forbidden"));
+
+        mockMvc.perform(patch("/communities/{id}", communityId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(outsiderId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        mockMvc.perform(patch("/communities/not-a-uuid")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        assertEquals("Original", jdbcTemplate.queryForObject(
+                "SELECT name FROM communities WHERE id = ?",
+                String.class,
+                communityId
+        ));
+    }
+
+
+    @Test
+    void shouldDeleteCommunityWithMembersAndChannels()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+
+        UUID communityId = createCommunity(ownerId, "To Delete");
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_members
+                    (community_id, user_id, role)
+                VALUES (?, ?, 'member')
+                """,
+                communityId,
+                memberId
+        );
+
+        mockMvc.perform(delete("/communities/{id}", communityId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId)))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        for (String table : new String[]{
+                "communities",
+                "community_members",
+                "channels"
+        }) {
+            String column = table.equals("communities")
+                    ? "id"
+                    : "community_id";
+
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM " + table +
+                            " WHERE " + column + " = ?",
+                    Integer.class,
+                    communityId
+            );
+
+            assertEquals(0, count, table);
+        }
+    }
+
+
+    @Test
+    void shouldRejectDeleteByNonOwner() throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+        UUID outsiderId = createUser();
+
+        UUID communityId = createCommunity(ownerId, "Private");
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_members
+                    (community_id, user_id, role)
+                VALUES (?, ?, 'member')
+                """,
+                communityId,
+                memberId
+        );
+
+        mockMvc.perform(delete("/communities/{id}", communityId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code")
+                        .value("forbidden"));
+
+        mockMvc.perform(delete("/communities/{id}", communityId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(outsiderId)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        mockMvc.perform(delete("/communities/not-a-uuid")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        mockMvc.perform(delete("/communities/{id}", UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM communities WHERE id = ?",
+                Integer.class,
+                communityId
+        );
+
+        assertEquals(1, count);
+    }
+
+
     private String bearer(UUID userId) {
         return "Bearer " + jwtService.generateToken(userId);
     }

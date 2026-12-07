@@ -124,6 +124,23 @@ public class CommunityRepository {
         );
     }
 
+    public int updateName(UUID communityId, String name) {
+        String sql = """
+                UPDATE communities
+                SET name = ?
+                WHERE id = ?
+                """;
+        return jdbcTemplate.update(sql, name, communityId);
+    }
+
+    public int deleteById(UUID communityId) {
+        String sql = """
+                DELETE FROM communities
+                WHERE id = ?
+                """;
+        return jdbcTemplate.update(sql, communityId);
+    }
+
     private CommunityResponse mapCommunity(
             ResultSet rs
     ) throws SQLException {

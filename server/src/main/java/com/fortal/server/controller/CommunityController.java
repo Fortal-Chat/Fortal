@@ -61,4 +61,28 @@ public class CommunityController {
 
         return ResponseEntity.ok(community);
     }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<CommunityResponse> rename(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UUID userId,
+            @Valid @RequestBody CreateCommunityRequest request
+    ) {
+        CommunityResponse community = communityService.rename(
+                id,
+                userId,
+                request.name()
+        );
+
+        return ResponseEntity.ok(community);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UUID userId
+    ) {
+        communityService.delete(id, userId);
+        return ResponseEntity.noContent().build();
+    }
 }
