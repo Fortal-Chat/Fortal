@@ -495,6 +495,66 @@ class CommunityControllerTest extends BaseIntegrationTest {
     }
 
 
+    @Test
+    void shouldRejectInvalidNamesOnRename() throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId, "Original");
+
+        String[] invalidBodies = {
+                "{\"name\":\"a\"}",
+                "{\"name\":\"   \"}",
+                "{\"name\":\"" + "a".repeat(101) + "\"}",
+                "{}",
+                "{\"name\":null}",
+                "{invalid json}"
+        };
+
+        for (String json : invalidBodies) {
+            mockMvc.perform(patch("/communities/{id}", communityId)
+                            .header(HttpHeaders.AUTHORIZATION, bearer(ownerId))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code")
+                            .value("validation_error"));
+        }
+
+        assertEquals("Original", jdbcTemplate.queryForObject(
+                "SELECT name FROM communities WHERE id = ?",
+                String.class,
+                communityId
+        ));
+    }
+
+
+    @Test
+    void shouldRejectUnauthorizedAndUnknownCommunityChanges()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId, "Original");
+
+        mockMvc.perform(patch("/communities/{id}", communityId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Changed\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code")
+                        .value("unauthorized"));
+
+        mockMvc.perform(delete("/communities/{id}", communityId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code")
+                        .value("unauthorized"));
+
+        mockMvc.perform(patch("/communities/{id}", UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Changed\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+    }
+
+
     private String bearer(UUID userId) {
         return "Bearer " + jwtService.generateToken(userId);
     }
