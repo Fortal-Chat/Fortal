@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Fortal
+Comment=Chat with your communities
+Exec=appFortal
+Icon=fortal
+Categories=Network;Chat;InstantMessaging;
+Terminal=false
