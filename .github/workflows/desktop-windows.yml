@@ -58,7 +58,10 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist/Fortal | Out-Null
           Copy-Item build/appFortal.exe dist/Fortal/Fortal.exe
-          windeployqt --release --compiler-runtime --no-translations --qmldir desktop/Fortal/QML dist/Fortal/Fortal.exe
+          windeployqt --release --no-compiler-runtime --no-translations --qmldir desktop/Fortal/QML dist/Fortal/Fortal.exe
+          $crt = Get-ChildItem -Path "$env:VCToolsRedistDir\x64" -Directory -Filter 'Microsoft.VC*.CRT' | Select-Object -First 1
+          if (-not $crt) { throw "MSVC runtime not found in $env:VCToolsRedistDir" }
+          Copy-Item "$($crt.FullName)\*.dll" dist/Fortal/
 
       - name: Upload
         uses: actions/upload-artifact@v7
