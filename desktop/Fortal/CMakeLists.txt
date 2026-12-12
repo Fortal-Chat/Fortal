@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.28)
 
 project(Fortal VERSION 0.1 LANGUAGES CXX)
 
@@ -8,6 +8,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 REQUIRED COMPONENTS Core Quick WebSockets Network Test)
 
 qt_standard_project_setup(REQUIRES 6.10)
+
+include(FetchContent)
+
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_TRANSLATIONS OFF CACHE BOOL "" FORCE)
+set(BUILD_TEST_APPLICATION OFF CACHE BOOL "" FORCE)
+set(BUILD_QTQUICK_DEMO OFF CACHE BOOL "" FORCE)
+set(LIBSECRET_SUPPORT OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(qtkeychain
+    GIT_REPOSITORY https://github.com/frankosterfeld/qtkeychain.git
+    GIT_TAG 0.18.0
+    GIT_SHALLOW TRUE
+    EXCLUDE_FROM_ALL
+    SYSTEM
+)
+set(BUILD_TESTING OFF)
+FetchContent_MakeAvailable(qtkeychain)
+unset(BUILD_TESTING)
 
 qt_add_library(fortal_core STATIC
     include/Backoff.h  src/Backoff.cpp
@@ -20,6 +39,7 @@ target_include_directories(fortal_core PUBLIC include)
 
 target_link_libraries(fortal_core PUBLIC
     Qt6::Core
+    qt6keychain
 )
 
 qt_add_executable(appFortal
@@ -44,6 +64,7 @@ qt_add_qml_module(appFortal
         include/ApiReply.h src/ApiReply.cpp
         include/ApiClient.h src/ApiClient.cpp
         include/AuthClient.h src/AuthClient.cpp
+        include/TokenManager.h src/TokenManager.cpp
 )
 
 set_target_properties(appFortal PROPERTIES

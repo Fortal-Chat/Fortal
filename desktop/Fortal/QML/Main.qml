@@ -74,7 +74,7 @@ ApplicationWindow {
         id: auth
         api: api
         onLoggedIn: window.showAuthenticated(auth.username)
-        onFailed: (code, message) => window.showError(code, message)
+        onAuthFailed: (code, message) => window.showError(code, message)
         onSessionExpired: {
             window.currentUsername = ""
             window.switchTo(Main.Screen.Login)

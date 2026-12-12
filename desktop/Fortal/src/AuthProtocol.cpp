@@ -38,3 +38,15 @@ std::optional<AuthProtocol::Session> AuthProtocol::parseSession(const QByteArray
 
     return Session{*user, token};
 }
+
+std::optional<AuthProtocol::User> AuthProtocol::parseUser(const QByteArray& body) {
+    QJsonParseError err;
+    const QJsonDocument doc = QJsonDocument::fromJson(body, &err);
+    if (!doc.isObject() || err.error != QJsonParseError::NoError) return std::nullopt;
+
+    const QJsonObject obj = doc.object();
+    const auto user = userFromObj(obj);
+    if (!user) return std::nullopt;
+
+    return *user;
+}
