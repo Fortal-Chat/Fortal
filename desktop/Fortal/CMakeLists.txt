@@ -59,6 +59,26 @@ qt_add_qml_module(appFortal
         QML/TextLink.qml
         QML/LoginPage.qml
         QML/RegisterPage.qml
+        QML/Splash.qml
+    RESOURCES
+        images/splash/logo-left.png
+        images/splash/logo-left-glow.png
+        images/splash/logo-right.png
+        images/splash/logo-right-glow.png
+        images/splash/logo-dot.png
+        images/splash/logo-dot-glow.png
+        images/splash/letter-0.png
+        images/splash/letter-0-halo.png
+        images/splash/letter-1.png
+        images/splash/letter-1-halo.png
+        images/splash/letter-2.png
+        images/splash/letter-2-halo.png
+        images/splash/letter-3.png
+        images/splash/letter-3-halo.png
+        images/splash/letter-4.png
+        images/splash/letter-4-halo.png
+        images/splash/letter-5.png
+        images/splash/letter-5-halo.png
     SOURCES
         include/GatewayClient.h src/GatewayClient.cpp
         include/ApiReply.h src/ApiReply.cpp

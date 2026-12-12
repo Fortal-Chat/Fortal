@@ -9,14 +9,15 @@ ApplicationWindow {
     height: 680
     minimumWidth: 400
     minimumHeight: 560
-    visible: true
+    visible: false
     title: qsTr("Fortal")
     color: Theme.background
 
-    enum Screen { Login, Register, SignedIn }
+    enum Screen { Login, Register, SignedIn, Offline }
 
     property int screen: Main.Screen.Login
     property string currentUsername: ""
+    property string offlineMessage: ""
 
     signal loginRequested(string login, string password)
     signal registerRequested(string username, string email, string password)
@@ -73,12 +74,28 @@ ApplicationWindow {
     AuthClient {
         id: auth
         api: api
-        onLoggedIn: window.showAuthenticated(auth.username)
-        onAuthFailed: (code, message) => window.showError(code, message)
+        onLoggedIn: {
+            window.showAuthenticated(auth.username)
+            splash.ready = true
+        }
+        onAuthFailed: (code, message) => {
+            window.showError(code, message)
+            splash.ready = true
+        }
         onSessionExpired: {
             window.currentUsername = ""
             window.switchTo(Main.Screen.Login)
             loginPage.setFormError(qsTr("Сессия истекла, войдите снова"))
+            splash.ready = true
+        }
+        onSessionMissing: {
+            window.switchTo(Main.Screen.Login)
+            splash.ready = true
+        }
+        onRestoreFailed: (code, message) => {
+            window.offlineMessage = message || qsTr("Не удалось связаться с сервером.")
+            window.switchTo(Main.Screen.Offline)
+            splash.ready = true
         }
     }
 
@@ -179,6 +196,43 @@ ApplicationWindow {
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    visible: window.screen === Main.Screen.Offline
+                    spacing: 16
+
+                    Label {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("Нет связи с сервером")
+                        color: Theme.text
+                        font.pixelSize: 20
+                        font.bold: true
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: window.offlineMessage
+                        color: Theme.textMuted
+                        font.pixelSize: 14
+                    }
+                    PrimaryButton {
+                        text: qsTr("Повторить")
+                        busy: window.busy
+                        onClicked: auth.restoreSession()
+                    }
+                    TextLink {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("Войти в другой аккаунт")
+                        font.pixelSize: 14
+                        enabled: !window.busy
+                        onClicked: {
+                            auth.logout()
+                            window.switchTo(Main.Screen.Login)
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
                     visible: window.screen === Main.Screen.SignedIn
                     spacing: 16
 
@@ -237,6 +291,17 @@ ApplicationWindow {
             color: themeToggle.hovered ? Theme.fieldHover : "transparent"
             border.width: 1
             border.color: Theme.cardBorder
+        }
+    }
+
+    Splash {
+        id: splash
+
+        onFinished: {
+            window.visible = true
+            visible = false
+            if (window.screen === Main.Screen.Login)
+                loginPage.focusFirstField()
         }
     }
 
@@ -308,5 +373,5 @@ ApplicationWindow {
         }
     }
 
-    Component.onCompleted: loginPage.focusFirstField()
+    Component.onCompleted: auth.restoreSession()
 }
