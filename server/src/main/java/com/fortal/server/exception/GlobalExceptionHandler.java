@@ -21,7 +21,7 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(
                                 "validation_error",
-                                "Invalid registration data"
+                        "Invalid request data"
                         )
                 );
     }

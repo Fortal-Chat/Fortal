@@ -459,6 +459,7 @@ class AuthControllerTest extends BaseIntegrationTest {
     }
 
 
+
     @Test
     void shouldTrimLoginButNotPassword() throws Exception {
         String suffix = UUID.randomUUID()
@@ -466,6 +467,55 @@ class AuthControllerTest extends BaseIntegrationTest {
                 .substring(0, 8);
 
         String username = "User_" + suffix;
+        String password = "password123";
+
+        String registerJson = """
+            {
+                "username": "%s",
+                "email": "%s@example.com",
+                "password": "%s"
+            }
+            """.formatted(username, suffix, password);
+
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerJson))
+                .andExpect(status().isCreated());
+
+        String validLoginJson = """
+            {
+                "login": "  %s  ",
+                "password": "%s"
+            }
+            """.formatted(
+                username.toLowerCase(java.util.Locale.ROOT),
+                password
+        );
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validLoginJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.username")
+                        .value(username))
+                .andExpect(jsonPath("$.token").isNotEmpty());
+
+        String invalidPasswordJson = """
+            {
+                "login": "%s",
+                "password": " %s "
+            }
+            """.formatted(username, password);
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidPasswordJson))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code")
+                        .value("invalid_credentials"));
+    }
+
+
     @Test
     void shouldRejectDuplicateUsernameIgnoringCase() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -578,21 +628,6 @@ class AuthControllerTest extends BaseIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code")
                         .value("invalid_credentials"));
-    }
-
-        String loginJson = """
-            {
-                "login": "%s",
-                "password": "password123"
-            }
-            """.formatted(username.toLowerCase());
-
-        mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(loginJson))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.user.username").value(username))
-                .andExpect(jsonPath("$.token").isNotEmpty());
     }
 
     @Test
