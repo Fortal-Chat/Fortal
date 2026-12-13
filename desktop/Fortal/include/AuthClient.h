@@ -6,6 +6,7 @@
 
 #include "ApiClient.h"
 #include "AuthProtocol.h"
+#include "TokenManager.h"
 
 class AuthClient : public QObject {
     Q_OBJECT
@@ -21,6 +22,7 @@ public:
     Q_INVOKABLE void login(const QString& login, const QString& password);
     Q_INVOKABLE void registerUser(const QString& username, const QString& email, const QString& password);
     Q_INVOKABLE void logout();
+    Q_INVOKABLE void restoreSession();
 
     ApiClient* api() const;
     void setApi(ApiClient* api);
@@ -33,16 +35,22 @@ signals:
     void busyChanged();
     void sessionChanged();
     void loggedIn();
-    void failed(const QString& code, const QString& message);
+    void authFailed(const QString& code, const QString& message);
     void sessionExpired();
+    void sessionMissing();
+    void restoreFailed(const QString& code, const QString& message);
 
 private:
     QPointer<ApiClient> m_api;
     ApiReply* m_reply = nullptr;
     AuthProtocol::Session m_session;
+    std::unique_ptr<TokenManager> m_tManager;
 
 private slots:
     void onSessionReceived(const QByteArray& body);
     void onRequestFailed(const QString& code, const QString& message);
     void onUnauthorized();
+    void onTokenLoaded(const QString& token);
+    void onUserReceived(const QByteArray& body);
+    void onRestoreFailed(const QString& code, const QString& message);
 };

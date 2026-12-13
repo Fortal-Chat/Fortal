@@ -1,6 +1,8 @@
 #include "AuthClient.h"
 
-AuthClient::AuthClient(QObject* parent) : QObject(parent) {}
+AuthClient::AuthClient(QObject* parent) : QObject(parent), m_tManager(std::make_unique<TokenManager>()) {
+    connect(m_tManager.get(), &TokenManager::loaded, this, &AuthClient::onTokenLoaded);
+}
 
 void AuthClient::login(const QString& login, const QString& password) {
     if (busy() || !m_api) return;
@@ -21,7 +23,13 @@ void AuthClient::registerUser(const QString& username, const QString& email, con
 void AuthClient::logout() {
     m_session = AuthProtocol::Session{};
     if (m_api) m_api->setToken({});
+    m_tManager->clear();
     emit sessionChanged();
+}
+
+void AuthClient::restoreSession() {
+    if (busy() || !m_api) return;
+    m_tManager->load();
 }
 
 ApiClient* AuthClient::api() const {
@@ -54,11 +62,12 @@ void AuthClient::onSessionReceived(const QByteArray& body) {
 
     const auto session = AuthProtocol::parseSession(body);
     if(!session) {
-        emit failed("bad_response", "Некорректный ответ сервера");
+        emit authFailed("bad_response", "Некорректный ответ сервера");
         return;
     }
     m_session = *session;
     if (m_api) m_api->setToken(m_session.token);
+    m_tManager->save(m_session.token);
     emit sessionChanged();
     emit loggedIn();
 }
@@ -66,10 +75,48 @@ void AuthClient::onSessionReceived(const QByteArray& body) {
 void AuthClient::onRequestFailed(const QString& code, const QString& message) {
     m_reply = nullptr;
     emit busyChanged();
-    emit failed(code, message);
+    emit authFailed(code, message);
 }
 
 void AuthClient::onUnauthorized() {
     logout();
     emit sessionExpired();
+}
+
+void AuthClient::onTokenLoaded(const QString& token) {
+    if (!m_api) return;
+    if (token.isEmpty()) {
+        emit sessionMissing();
+        return;
+    }
+
+    m_api->setToken(token);
+    m_reply = m_api->get("/users/me");
+    connect(m_reply, &ApiReply::succeeded, this, &AuthClient::onUserReceived);
+    connect(m_reply, &ApiReply::failed, this, &AuthClient::onRestoreFailed);
+    emit busyChanged();
+}
+
+void AuthClient::onUserReceived(const QByteArray& body) {
+    m_reply = nullptr;
+    emit busyChanged();
+
+    const auto user = AuthProtocol::parseUser(body);
+    if(!user) {
+        emit authFailed("bad_response", "Некорректный ответ сервера");
+        return;
+    }
+
+    if (m_api) m_session.token = m_api->token();
+    m_session.user = user.value();
+
+    emit sessionChanged();
+    emit loggedIn();
+}
+
+void AuthClient::onRestoreFailed(const QString& code, const QString& message) {
+    m_reply = nullptr;
+    emit busyChanged();
+    if (code == "unauthorized") return;
+    emit restoreFailed(code, message);
 }

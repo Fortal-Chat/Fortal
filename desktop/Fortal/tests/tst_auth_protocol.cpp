@@ -17,6 +17,9 @@ private slots:
     void parseSessionValid();
     void parseSessionRejectsInvalid_data();
     void parseSessionRejectsInvalid();
+    void parseUserValid();
+    void parseUserRejectsInvalid_data();
+    void parseUserRejectsInvalid();
 };
 
 void TestAuthProtocol::registerBodyFields() {
@@ -62,6 +65,34 @@ void TestAuthProtocol::parseSessionRejectsInvalid() {
     QFETCH(QByteArray, body);
 
     QVERIFY(!AuthProtocol::parseSession(body).has_value());
+}
+
+void TestAuthProtocol::parseUserValid() {
+    const auto user = AuthProtocol::parseUser(R"({"id":"7f1c","username":"alice","email":"alice@example.com","created_at":"2026-11-07T12:00:00Z"})");
+    QVERIFY(user.has_value());
+    QCOMPARE(user->id, QString("7f1c"));
+    QCOMPARE(user->username, QString("alice"));
+}
+
+void TestAuthProtocol::parseUserRejectsInvalid_data() {
+    QTest::addColumn<QByteArray>("body");
+
+    QTest::newRow("not json") << QByteArray("not json");
+    QTest::newRow("empty") << QByteArray("");
+    QTest::newRow("array") << QByteArray("[1,2]");
+    QTest::newRow("empty object") << QByteArray("{}");
+    QTest::newRow("no id") << QByteArray(R"({"username":"alice","email":"alice@example.com"})");
+    QTest::newRow("no username") << QByteArray(R"({"id":"7f1c","email":"alice@example.com"})");
+    QTest::newRow("empty id") << QByteArray(R"({"id":"","username":"alice"})");
+    QTest::newRow("id is number") << QByteArray(R"({"id":5,"username":"alice"})");
+    QTest::newRow("session body") << QByteArray(R"({"user":{"id":"7f1c","username":"alice"},"token":"t"})");
+    QTest::newRow("error body") << QByteArray(R"({"error":{"code":"unauthorized","message":"x"}})");
+}
+
+void TestAuthProtocol::parseUserRejectsInvalid() {
+    QFETCH(QByteArray, body);
+
+    QVERIFY(!AuthProtocol::parseUser(body).has_value());
 }
 
 QTEST_APPLESS_MAIN(TestAuthProtocol)
