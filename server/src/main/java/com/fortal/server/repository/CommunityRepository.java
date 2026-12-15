@@ -104,6 +104,43 @@ public class CommunityRepository {
         );
     }
 
+    public Optional<String> findRole(
+            UUID communityId,
+            UUID userId
+    ) {
+        String sql = """
+                SELECT role
+                FROM community_members
+                WHERE community_id = ? AND user_id = ?
+                """;
+        return jdbcTemplate.query(
+                sql,
+                rs -> {
+                    if(!rs.next()) return Optional.empty();
+                    return Optional.of(rs.getString("role"));
+                },
+                communityId,
+                userId
+        );
+    }
+
+    public int updateName(UUID communityId, String name) {
+        String sql = """
+                UPDATE communities
+                SET name = ?
+                WHERE id = ?
+                """;
+        return jdbcTemplate.update(sql, name, communityId);
+    }
+
+    public int deleteById(UUID communityId) {
+        String sql = """
+                DELETE FROM communities
+                WHERE id = ?
+                """;
+        return jdbcTemplate.update(sql, communityId);
+    }
+
     private CommunityResponse mapCommunity(
             ResultSet rs
     ) throws SQLException {
