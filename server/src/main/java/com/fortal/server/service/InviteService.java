@@ -2,7 +2,9 @@ package com.fortal.server.service;
 
 import com.fortal.server.dto.CommunityResponse;
 import com.fortal.server.dto.InviteResponse;
+import com.fortal.server.exception.AlreadyMemberException;
 import com.fortal.server.exception.InviteNotFoundException;
+import com.fortal.server.repository.CommunityRepository;
 import com.fortal.server.repository.InviteRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,13 +28,15 @@ public class InviteService {
 
     private final InviteRepository inviteRepository;
     private final CommunityService communityService;
+    private final CommunityRepository communityRepository;
 
     public InviteService(
             InviteRepository inviteRepository,
-            CommunityService communityService
-    ) {
+            CommunityService communityService,
+            CommunityRepository communityRepository) {
         this.inviteRepository = inviteRepository;
         this.communityService = communityService;
+        this.communityRepository = communityRepository;
     }
 
     @Transactional
@@ -74,6 +78,31 @@ public class InviteService {
     public InviteResponse getByCode(String code) {
         return inviteRepository.findActiveByCode(code)
                 .orElseThrow(InviteNotFoundException::new);
+    }
+
+    @Transactional
+    public CommunityResponse accept(
+            String code,
+            UUID userId
+    ) {
+        // Проверяем существование и срок действия
+        InviteResponse invite = getByCode(code);
+
+        UUID communityId = invite.community().id();
+
+        boolean added = communityRepository.addMember(
+                communityId,
+                userId
+        );
+
+        if(!added) {
+            throw new AlreadyMemberException();
+        }
+
+        return communityService.getById(
+                communityId,
+                userId
+        );
     }
 
     private String generateCode() {

@@ -1,12 +1,13 @@
 package com.fortal.server.controller;
 
+import com.fortal.server.dto.CommunityResponse;
 import com.fortal.server.dto.InviteResponse;
 import com.fortal.server.service.InviteService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/invites")
@@ -24,5 +25,17 @@ public class InviteController {
         return ResponseEntity.ok(
                 inviteService.getByCode(code)
         );
+    }
+
+    @PostMapping("/{code}/accept")
+    public ResponseEntity<CommunityResponse> accept(
+            @PathVariable String code,
+            @AuthenticationPrincipal UUID userId
+    ) {
+        CommunityResponse community = inviteService.accept(
+                code,
+                userId
+        );
+        return ResponseEntity.ok(community);
     }
 }

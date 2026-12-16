@@ -176,4 +176,19 @@ public class GlobalExceptionHandler {
                         )
                 );
     }
+
+    @ExceptionHandler(AlreadyMemberException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadyMember(
+            AlreadyMemberException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        ErrorResponse.of(
+                                "already_member",
+                                "User is already a community member"
+                        )
+                );
+    }
+
 }
