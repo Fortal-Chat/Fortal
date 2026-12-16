@@ -14,7 +14,7 @@ import java.util.UUID;
 @RequestMapping("/channels")
 public class ChannelController {
     private final ChannelService channelService;
-    private ChannelController(ChannelService channelService) {
+    public ChannelController(ChannelService channelService) {
         this.channelService = channelService;
     }
 
