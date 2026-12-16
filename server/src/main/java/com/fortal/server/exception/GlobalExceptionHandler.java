@@ -72,6 +72,15 @@ public class GlobalExceptionHandler {
                                         "Email is already taken"
                                 ));
                     }
+
+                    if ("channels_name_unique".equals(constraint)) {
+                        return ResponseEntity
+                                .status(HttpStatus.CONFLICT)
+                                .body(ErrorResponse.of(
+                                        "channel_name_taken",
+                                        "Channel name is already taken"
+                                ));
+                    }
                 }
             }
             cause = cause.getCause();

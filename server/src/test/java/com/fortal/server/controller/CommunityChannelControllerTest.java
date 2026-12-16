@@ -10,7 +10,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -181,6 +181,182 @@ class CommunityChannelControllerTest extends BaseIntegrationTest {
                 position
         );
     }
+
+
+    @Test
+    void shouldCreateChannelAtNextPosition() throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        mockMvc.perform(post(
+                        "/communities/{id}/channels",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {"name":"random"}
+                    """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isString())
+                .andExpect(jsonPath("$.community_id")
+                        .value(communityId.toString()))
+                .andExpect(jsonPath("$.name").value("random"))
+                .andExpect(jsonPath("$.type").value("text"))
+                .andExpect(jsonPath("$.position").value(1))
+                .andExpect(jsonPath("$.created_at").isString());
+
+        mockMvc.perform(get(
+                        "/communities/{id}/channels",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].name")
+                        .value("general"))
+                .andExpect(jsonPath("$.items[1].name")
+                        .value("random"))
+                .andExpect(jsonPath("$.items[1].position")
+                        .value(1));
+    }
+
+
+    @Test
+    void shouldRejectInvalidAndDuplicateChannelNames()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        String[] invalidBodies = {
+                "{\"name\":\"General\"}",
+                "{\"name\":\"a b\"}",
+                "{\"name\":\"\"}",
+                "{\"name\":\"a\"}".replace(
+                        "\"a\"", "\"" + "a".repeat(33) + "\""
+                ),
+                "{}",
+                "{\"name\":null}",
+                "{invalid json}"
+        };
+
+        for (String json : invalidBodies) {
+            mockMvc.perform(post(
+                            "/communities/{id}/channels",
+                            communityId
+                    )
+                            .header(
+                                    HttpHeaders.AUTHORIZATION,
+                                    bearer(ownerId)
+                            )
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code")
+                            .value("validation_error"));
+        }
+
+        // 'general' уже существует в новом сообществе
+        mockMvc.perform(post(
+                        "/communities/{id}/channels",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {"name":"general"}
+                    """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code")
+                        .value("channel_name_taken"));
+
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM channels WHERE community_id = ?",
+                Integer.class,
+                communityId
+        );
+
+        assertEquals(1, count);
+    }
+
+
+    @Test
+    void shouldAllowOnlyOwnerToCreateChannels()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+        UUID outsiderId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_members
+                    (community_id, user_id, role)
+                VALUES (?, ?, 'member')
+                """,
+                communityId,
+                memberId
+        );
+
+        for (UUID userId : new UUID[]{memberId, outsiderId}) {
+            int expectedStatus = userId.equals(memberId)
+                    ? 403
+                    : 404;
+
+            String expectedCode = userId.equals(memberId)
+                    ? "forbidden"
+                    : "not_found";
+
+            mockMvc.perform(post(
+                            "/communities/{id}/channels",
+                            communityId
+                    )
+                            .header(
+                                    HttpHeaders.AUTHORIZATION,
+                                    bearer(userId)
+                            )
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                        {"name":"random"}
+                        """))
+                    .andExpect(status().is(expectedStatus))
+                    .andExpect(jsonPath("$.error.code")
+                            .value(expectedCode));
+        }
+
+        mockMvc.perform(post(
+                        "/communities/{id}/channels",
+                        communityId
+                )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {"name":"random"}
+                    """))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post(
+                        "/communities/not-a-uuid/channels"
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {"name":"random"}
+                    """))
+                .andExpect(status().isNotFound());
+    }
+
 
     private String bearer(UUID userId) {
         return "Bearer " + jwtService.generateToken(userId);
