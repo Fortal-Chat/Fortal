@@ -68,4 +68,85 @@ public class ChannelService {
                         "Created channel not found"
                 ));
     }
+
+
+    @Transactional
+    public ChannelResponse rename(
+            UUID channelId,
+            UUID userId,
+            String name
+    ) {
+        ChannelResponse channel = channelRepository
+                .findById(channelId)
+                .orElseThrow(NotFoundException::new);
+
+        UUID communityId = channel.communityId();
+
+        communityService.requireOwner(
+                communityId,
+                userId
+        );
+
+        if (!channelRepository.lockCommunity(communityId)) {
+            throw new NotFoundException();
+        }
+
+        int updated = channelRepository.updateName(
+                channelId,
+                name
+        );
+
+        if (updated == 0) {
+            throw new NotFoundException();
+        }
+
+        return channelRepository.findById(channelId)
+                .orElseThrow(NotFoundException::new);
+    }
+
+    @Transactional
+    public void delete(
+            UUID channelId,
+            UUID userId
+    ) {
+        ChannelResponse channel = channelRepository
+                .findById(channelId)
+                .orElseThrow(NotFoundException::new);
+
+        UUID communityId = channel.communityId();
+
+        communityService.requireOwner(
+                communityId,
+                userId
+        );
+
+        if (!channelRepository.lockCommunity(communityId)) {
+            throw new NotFoundException();
+        }
+
+        int deleted = channelRepository.deleteById(channelId);
+
+        if (deleted == 0) {
+            throw new NotFoundException();
+        }
+
+        List<Integer> positions = channelRepository.findPositionsAfter(
+                communityId,
+                channel.position()
+        );
+
+        for (int position : positions) {
+            int updated = channelRepository.decrementPosition(
+                    communityId,
+                    position
+            );
+
+            if (updated != 1) {
+                throw new IllegalStateException(
+                        "Failed to update channel positions"
+                );
+            }
+        }
+    }
+
 }

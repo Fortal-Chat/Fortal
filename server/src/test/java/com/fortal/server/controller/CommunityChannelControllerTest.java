@@ -358,6 +358,254 @@ class CommunityChannelControllerTest extends BaseIntegrationTest {
     }
 
 
+    @Test
+    void shouldRenameChannelAsOwner() throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        UUID channelId = jdbcTemplate.queryForObject(
+                """
+                SELECT id FROM channels
+                WHERE community_id = ? AND name = 'general'
+                """,
+                UUID.class,
+                communityId
+        );
+
+        mockMvc.perform(patch("/channels/{id}", channelId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"name":"lobby"}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id")
+                        .value(channelId.toString()))
+                .andExpect(jsonPath("$.name").value("lobby"))
+                .andExpect(jsonPath("$.position").value(0))
+                .andExpect(jsonPath("$.community_id")
+                        .value(communityId.toString()));
+
+        String savedName = jdbcTemplate.queryForObject(
+                "SELECT name FROM channels WHERE id = ?",
+                String.class,
+                channelId
+        );
+
+        assertEquals("lobby", savedName);
+    }
+
+
+    @Test
+    void shouldDeleteMiddleChannelAndCompactPositions()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        insertChannel(communityId, "second", 1);
+        insertChannel(communityId, "third", 2);
+
+        UUID secondId = jdbcTemplate.queryForObject(
+                """
+                SELECT id FROM channels
+                WHERE community_id = ? AND name = 'second'
+                """,
+                UUID.class,
+                communityId
+        );
+
+        mockMvc.perform(delete("/channels/{id}", secondId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId)))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        mockMvc.perform(get(
+                        "/communities/{id}/channels",
+                        communityId
+                )
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].name").value("general"))
+                .andExpect(jsonPath("$.items[0].position").value(0))
+                .andExpect(jsonPath("$.items[1].name").value("third"))
+                .andExpect(jsonPath("$.items[1].position").value(1));
+
+        Integer deletedCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM channels WHERE id = ?",
+                Integer.class,
+                secondId
+        );
+
+        assertEquals(0, deletedCount);
+    }
+
+
+    @Test
+    void shouldDeleteFirstChannelAndCompactPositions()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        insertChannel(communityId, "second", 1);
+        insertChannel(communityId, "third", 2);
+
+        UUID generalId = jdbcTemplate.queryForObject(
+                """
+                SELECT id FROM channels
+                WHERE community_id = ? AND name = 'general'
+                """,
+                UUID.class,
+                communityId
+        );
+
+        mockMvc.perform(delete("/channels/{id}", generalId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get(
+                        "/communities/{id}/channels",
+                        communityId
+                )
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].name").value("second"))
+                .andExpect(jsonPath("$.items[0].position").value(0))
+                .andExpect(jsonPath("$.items[1].name").value("third"))
+                .andExpect(jsonPath("$.items[1].position").value(1));
+    }
+
+
+    @Test
+    void shouldRejectChannelChangesByNonOwner() throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+        UUID outsiderId = createUser();
+
+        UUID communityId = createCommunity(ownerId);
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_members
+                    (community_id, user_id, role)
+                VALUES (?, ?, 'member')
+                """,
+                communityId,
+                memberId
+        );
+
+        UUID channelId = jdbcTemplate.queryForObject(
+                """
+                SELECT id FROM channels
+                WHERE community_id = ? AND name = 'general'
+                """,
+                UUID.class,
+                communityId
+        );
+
+        for (UUID userId : new UUID[]{memberId, outsiderId}) {
+            int expectedStatus = userId.equals(memberId) ? 403 : 404;
+            String expectedCode = userId.equals(memberId)
+                    ? "forbidden"
+                    : "not_found";
+
+            mockMvc.perform(patch("/channels/{id}", channelId)
+                            .header(HttpHeaders.AUTHORIZATION, bearer(userId))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                {"name":"changed"}
+                                """))
+                    .andExpect(status().is(expectedStatus))
+                    .andExpect(jsonPath("$.error.code")
+                            .value(expectedCode));
+
+            mockMvc.perform(delete("/channels/{id}", channelId)
+                            .header(HttpHeaders.AUTHORIZATION, bearer(userId)))
+                    .andExpect(status().is(expectedStatus))
+                    .andExpect(jsonPath("$.error.code")
+                            .value(expectedCode));
+        }
+
+        mockMvc.perform(patch("/channels/{id}", channelId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"name":"changed"}
+                            """))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(delete("/channels/{id}", channelId))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(delete("/channels/not-a-uuid")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(patch("/channels/{id}", UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"name":"changed"}
+                            """))
+                .andExpect(status().isNotFound());
+    }
+
+
+    @Test
+    void shouldRejectInvalidAndDuplicateChannelRename()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        insertChannel(communityId, "second", 1);
+
+        UUID channelId = jdbcTemplate.queryForObject(
+                """
+                SELECT id FROM channels
+                WHERE community_id = ? AND name = 'second'
+                """,
+                UUID.class,
+                communityId
+        );
+
+        String[] invalidBodies = {
+                "{\"name\":\"General\"}",
+                "{\"name\":\"a b\"}",
+                "{\"name\":\"\"}",
+                "{\"name\":\"" + "a".repeat(33) + "\"}",
+                "{}",
+                "{\"name\":null}",
+                "{invalid json}"
+        };
+
+        for (String body : invalidBodies) {
+            mockMvc.perform(patch("/channels/{id}", channelId)
+                            .header(HttpHeaders.AUTHORIZATION, bearer(ownerId))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code")
+                            .value("validation_error"));
+        }
+
+        mockMvc.perform(patch("/channels/{id}", channelId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ownerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"name":"general"}
+                            """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code")
+                        .value("channel_name_taken"));
+
+        assertEquals("second", jdbcTemplate.queryForObject(
+                "SELECT name FROM channels WHERE id = ?",
+                String.class,
+                channelId
+        ));
+    }
+
+
     private String bearer(UUID userId) {
         return "Bearer " + jwtService.generateToken(userId);
     }

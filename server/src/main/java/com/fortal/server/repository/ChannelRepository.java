@@ -129,6 +129,69 @@ public class ChannelRepository {
         );
     }
 
+
+    public int updateName(UUID channelId, String name) {
+        String sql = """
+            UPDATE channels
+            SET name = ?
+            WHERE id = ?
+            """;
+
+        return jdbcTemplate.update(
+                sql,
+                name,
+                channelId
+        );
+    }
+
+    public int deleteById(UUID channelId) {
+        String sql = """
+            DELETE FROM channels
+            WHERE id = ?
+            """;
+
+        return jdbcTemplate.update(sql, channelId);
+    }
+
+    public List<Integer> findPositionsAfter(
+            UUID communityId,
+            int position
+    ) {
+        String sql = """
+            SELECT position
+            FROM channels
+            WHERE community_id = ?
+              AND position > ?
+            ORDER BY position
+            """;
+
+        return jdbcTemplate.queryForList(
+                sql,
+                Integer.class,
+                communityId,
+                position
+        );
+    }
+
+    public int decrementPosition(
+            UUID communityId,
+            int oldPosition
+    ) {
+        String sql = """
+            UPDATE channels
+            SET position = position - 1
+            WHERE community_id = ?
+              AND position = ?
+            """;
+
+        return jdbcTemplate.update(
+                sql,
+                communityId,
+                oldPosition
+        );
+    }
+
+
     private ChannelResponse mapChannel(
             ResultSet rs
     ) throws SQLException {
