@@ -2,6 +2,7 @@ package com.fortal.server.service;
 
 import com.fortal.server.dto.CommunityResponse;
 import com.fortal.server.dto.InviteResponse;
+import com.fortal.server.exception.InviteNotFoundException;
 import com.fortal.server.repository.InviteRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +41,9 @@ public class InviteService {
             UUID userId
     ){
         CommunityResponse community = communityService.getById(communityId, userId);
-        Instant expiresAt = Instant.now().plus(7, ChronoUnit.DAYS);
+        Instant expiresAt = Instant.now()
+                .truncatedTo(ChronoUnit.MICROS)
+                .plus(7, ChronoUnit.DAYS);
 
         for(int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             String code = generateCode();
@@ -65,6 +68,12 @@ public class InviteService {
         throw new IllegalStateException(
                 "Failed to generate unique invite code"
         );
+    }
+
+    @Transactional(readOnly = true)
+    public InviteResponse getByCode(String code) {
+        return inviteRepository.findActiveByCode(code)
+                .orElseThrow(InviteNotFoundException::new);
     }
 
     private String generateCode() {

@@ -138,6 +138,145 @@ class CommunityInviteControllerTest extends BaseIntegrationTest {
                         .value("not_found"));
     }
 
+
+    @Test
+    void shouldGetInviteAsAnyAuthenticatedUser()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID otherUserId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        String createdResponse = mockMvc.perform(
+                        post("/communities/{id}/invites", communityId)
+                                .header(
+                                        HttpHeaders.AUTHORIZATION,
+                                        bearer(ownerId)
+                                ))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String code = JsonPath.read(
+                createdResponse,
+                "$.code"
+        );
+
+        String expiresAt = JsonPath.read(
+                createdResponse,
+                "$.expires_at"
+        );
+
+        // Пользователь ещё не состоит в сообществе.
+        mockMvc.perform(get("/invites/{code}", code)
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(otherUserId)
+                        ))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.community.id")
+                        .value(communityId.toString()))
+                .andExpect(jsonPath("$.community.name")
+                        .value("Fortal Team"))
+                .andExpect(jsonPath("$.expires_at")
+                        .value(expiresAt));
+    }
+
+
+    @Test
+    void shouldRejectUnknownAndExpiredInvites()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        mockMvc.perform(get("/invites/missing0")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("invite_not_found"));
+
+        String response = mockMvc.perform(
+                        post("/communities/{id}/invites", communityId)
+                                .header(
+                                        HttpHeaders.AUTHORIZATION,
+                                        bearer(ownerId)
+                                ))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String code = JsonPath.read(response, "$.code");
+
+        // Делаем приглашение просроченным в БД.
+        jdbcTemplate.update(
+                """
+                UPDATE invites
+                SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second'
+                WHERE code = ?
+                """,
+                code
+        );
+
+        mockMvc.perform(get("/invites/{code}", code)
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("invite_not_found"));
+    }
+
+
+    @Test
+    void shouldRequireAuthenticationAndReturnCurrentCommunityName()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        String response = mockMvc.perform(
+                        post("/communities/{id}/invites", communityId)
+                                .header(
+                                        HttpHeaders.AUTHORIZATION,
+                                        bearer(ownerId)
+                                ))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String code = JsonPath.read(response, "$.code");
+
+        mockMvc.perform(get("/invites/{code}", code))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code")
+                        .value("unauthorized"));
+
+        jdbcTemplate.update(
+                """
+                UPDATE communities
+                SET name = 'Renamed Team'
+                WHERE id = ?
+                """,
+                communityId
+        );
+
+        mockMvc.perform(get("/invites/{code}", code)
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.community.name")
+                        .value("Renamed Team"));
+    }
+
+
     private UUID createUser() {
         UUID id = UUID.randomUUID();
 
