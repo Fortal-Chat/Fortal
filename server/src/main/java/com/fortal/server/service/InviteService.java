@@ -1,0 +1,83 @@
+package com.fortal.server.service;
+
+import com.fortal.server.dto.CommunityResponse;
+import com.fortal.server.dto.InviteResponse;
+import com.fortal.server.repository.InviteRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+
+@Service
+public class InviteService {
+    private static final String ALPHABET =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+                    "abcdefghijklmnopqrstuvwxyz" +
+                    "0123456789";
+
+    private static final int CODE_LENGTH = 8;
+    private static final int MAX_ATTEMPTS = 5;
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final InviteRepository inviteRepository;
+    private final CommunityService communityService;
+
+    public InviteService(
+            InviteRepository inviteRepository,
+            CommunityService communityService
+    ) {
+        this.inviteRepository = inviteRepository;
+        this.communityService = communityService;
+    }
+
+    @Transactional
+    public InviteResponse create(
+            UUID communityId,
+            UUID userId
+    ){
+        CommunityResponse community = communityService.getById(communityId, userId);
+        Instant expiresAt = Instant.now().plus(7, ChronoUnit.DAYS);
+
+        for(int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            String code = generateCode();
+
+            boolean saved = inviteRepository.save(
+                    code,
+                    communityId,
+                    userId,
+                    expiresAt
+            );
+            if(saved) {
+                return new InviteResponse(
+                        code,
+                        new InviteResponse.InviteCommunity(
+                                community.id(),
+                                community.name()
+                        ),
+                        expiresAt
+                );
+            }
+        }
+        throw new IllegalStateException(
+                "Failed to generate unique invite code"
+        );
+    }
+
+    private String generateCode() {
+        StringBuilder builder = new StringBuilder(CODE_LENGTH);
+
+        for(int i = 0; i < CODE_LENGTH; i++) {
+            int index = RANDOM.nextInt(
+                    ALPHABET.length()
+            );
+            builder.append(
+                    ALPHABET.charAt(index)
+            );
+        }
+        return builder.toString();
+    }
+}
