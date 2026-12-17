@@ -1,0 +1,210 @@
+package com.fortal.server.controller;
+
+import com.fortal.server.BaseIntegrationTest;
+import com.fortal.server.security.JwtService;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@AutoConfigureMockMvc
+class CommunityMemberControllerTest extends BaseIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Test
+    void shouldListOwnerFirstAndMembersByJoinDate()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID earlyId = createUser();
+        UUID lateId = createUser();
+
+        UUID communityId = createCommunity(ownerId);
+
+        // Намеренно добавляем позднего участника первым.
+        addMember(
+                communityId,
+                lateId,
+                "2026-01-03T00:00:00Z"
+        );
+
+        addMember(
+                communityId,
+                earlyId,
+                "2026-01-02T00:00:00Z"
+        );
+
+        for (UUID requesterId : new UUID[]{ownerId, earlyId}) {
+            mockMvc.perform(get(
+                            "/communities/{id}/members",
+                            communityId
+                    )
+                            .header(
+                                    HttpHeaders.AUTHORIZATION,
+                                    bearer(requesterId)
+                            ))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(3))
+                    .andExpect(jsonPath("$.items[0].user.id")
+                            .value(ownerId.toString()))
+                    .andExpect(jsonPath("$.items[0].role")
+                            .value("owner"))
+                    .andExpect(jsonPath("$.items[1].user.id")
+                            .value(earlyId.toString()))
+                    .andExpect(jsonPath("$.items[1].role")
+                            .value("member"))
+                    .andExpect(jsonPath("$.items[2].user.id")
+                            .value(lateId.toString()))
+                    .andExpect(jsonPath("$.items[2].role")
+                            .value("member"))
+                    .andExpect(jsonPath("$.items[0].user.username")
+                            .isString())
+                    .andExpect(jsonPath("$.items[0].joined_at")
+                            .isString())
+                    .andExpect(jsonPath("$.items[0].user.email")
+                            .doesNotExist())
+                    .andExpect(jsonPath("$.items[1].user.email")
+                            .doesNotExist())
+                    .andExpect(jsonPath("$.items[2].user.email")
+                            .doesNotExist());
+        }
+    }
+
+    @Test
+    void shouldHideMembersFromOutsiders()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID outsiderId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        mockMvc.perform(get(
+                        "/communities/{id}/members",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(outsiderId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        mockMvc.perform(get(
+                        "/communities/{id}/members",
+                        UUID.randomUUID()
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        mockMvc.perform(get(
+                        "/communities/not-a-uuid/members"
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+    }
+
+    @Test
+    void shouldRequireAuthenticationForMemberList()
+            throws Exception {
+        mockMvc.perform(get(
+                        "/communities/{id}/members",
+                        UUID.randomUUID()
+                ))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code")
+                        .value("unauthorized"));
+    }
+
+    private UUID createUser() {
+        UUID id = UUID.randomUUID();
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO users
+                    (id, username, email, password_hash)
+                VALUES (?, ?, ?, ?)
+                """,
+                id,
+                "user_" + id.toString().substring(0, 8),
+                id + "@example.com",
+                "test_hash"
+        );
+
+        return id;
+    }
+
+    private UUID createCommunity(UUID ownerId)
+            throws Exception {
+        String response = mockMvc.perform(
+                        post("/communities")
+                                .header(
+                                        HttpHeaders.AUTHORIZATION,
+                                        bearer(ownerId)
+                                )
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {"name":"Fortal Team"}
+                                        """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return UUID.fromString(
+                JsonPath.read(response, "$.id")
+        );
+    }
+
+    private void addMember(
+            UUID communityId,
+            UUID userId,
+            String joinedAt
+    ) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_members (
+                    community_id,
+                    user_id,
+                    role,
+                    joined_at
+                )
+                VALUES (?, ?, 'member', ?)
+                """,
+                communityId,
+                userId,
+                Timestamp.from(Instant.parse(joinedAt))
+        );
+    }
+
+    private String bearer(UUID userId) {
+        return "Bearer " + jwtService.generateToken(userId);
+    }
+}
