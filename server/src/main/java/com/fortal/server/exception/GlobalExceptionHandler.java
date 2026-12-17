@@ -191,4 +191,17 @@ public class GlobalExceptionHandler {
                 );
     }
 
+    @ExceptionHandler(OwnerCannotLeaveException.class)
+    public ResponseEntity<ErrorResponse> handleOwnerCannotLeave(
+            OwnerCannotLeaveException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        ErrorResponse.of(
+                                "owner_cannot_leave",
+                                "Community owner cannot leave"
+                        )
+                );
+    }
 }
