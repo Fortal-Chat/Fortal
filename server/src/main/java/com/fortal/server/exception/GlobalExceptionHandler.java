@@ -24,7 +24,7 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(
                                 "validation_error",
-                        "Invalid request data"
+                                "Invalid request data"
                         )
                 );
     }
@@ -49,13 +49,13 @@ public class GlobalExceptionHandler {
         Throwable cause = exception;
 
         while (cause != null) {
-            if(cause instanceof PSQLException pgException) {
+            if (cause instanceof PSQLException pgException) {
                 var serverError = pgException.getServerErrorMessage();
 
-                if(serverError != null){
+                if (serverError != null) {
                     String constraint = serverError.getConstraint();
 
-                    if("users_username_lower_idx".equals(constraint)) {
+                    if ("users_username_lower_idx".equals(constraint)) {
                         return ResponseEntity
                                 .status(HttpStatus.CONFLICT)
                                 .body(ErrorResponse.of(
@@ -121,10 +121,10 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(
-                      ErrorResponse.of(
-                              "not_found",
-                              "Resource not found"
-                      )
+                        ErrorResponse.of(
+                                "not_found",
+                                "Resource not found"
+                        )
                 );
     }
 
@@ -162,4 +162,33 @@ public class GlobalExceptionHandler {
                         "Invalid request parameter"
                 ));
     }
+
+    @ExceptionHandler(InviteNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleInviteNotFound(
+            InviteNotFoundException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(
+                        ErrorResponse.of(
+                                "invite_not_found",
+                                "Invite not found or expired"
+                        )
+                );
+    }
+
+    @ExceptionHandler(AlreadyMemberException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadyMember(
+            AlreadyMemberException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        ErrorResponse.of(
+                                "already_member",
+                                "User is already a community member"
+                        )
+                );
+    }
+
 }

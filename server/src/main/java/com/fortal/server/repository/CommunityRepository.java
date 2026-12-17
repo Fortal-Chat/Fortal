@@ -95,7 +95,7 @@ public class CommunityRepository {
                 JOIN community_members cm
                     ON cm.community_id = c.id
                 WHERE cm.user_id = ?
-                ORDER BY cm.joined_at ASC, cm.community_id ASC
+                ORDER BY cm.joined_at , cm.community_id
                 """;
         return jdbcTemplate.query(
                 sql,
@@ -139,6 +139,27 @@ public class CommunityRepository {
                 WHERE id = ?
                 """;
         return jdbcTemplate.update(sql, communityId);
+    }
+
+    public boolean addMember(
+            UUID communityId,
+            UUID userId
+    ) {
+        String sql = """
+                INSERT INTO community_members (
+                    community_id,
+                    user_id,
+                    role
+                )
+                VALUES (?, ?, 'member')
+                ON CONFLICT ON CONSTRAINT community_members_pk DO NOTHING
+                """;
+        int inserted = jdbcTemplate.update(
+                sql,
+                communityId,
+                userId
+        );
+        return inserted == 1;
     }
 
     private CommunityResponse mapCommunity(
