@@ -5,10 +5,7 @@ import com.fortal.server.dto.MemberResponse;
 import com.fortal.server.service.CommunityMemberService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
@@ -36,5 +33,17 @@ public class CommunityMemberController {
                         )
                 )
         );
+    }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> leave(
+            @PathVariable UUID communityId,
+            @AuthenticationPrincipal UUID userId
+    ) {
+        memberService.leave(
+                communityId,
+                userId
+        );
+        return ResponseEntity.noContent().build();
     }
 }

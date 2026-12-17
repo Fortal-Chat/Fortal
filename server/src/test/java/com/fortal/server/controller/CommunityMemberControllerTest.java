@@ -10,7 +10,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
-
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -39,7 +39,7 @@ class CommunityMemberControllerTest extends BaseIntegrationTest {
 
         UUID communityId = createCommunity(ownerId);
 
-        // Намеренно добавляем позднего участника первым.
+        // Намеренно добавляем позднего участника первым
         addMember(
                 communityId,
                 lateId,
@@ -137,6 +137,212 @@ class CommunityMemberControllerTest extends BaseIntegrationTest {
         mockMvc.perform(get(
                         "/communities/{id}/members",
                         UUID.randomUUID()
+                ))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code")
+                        .value("unauthorized"));
+    }
+
+
+    @Test
+    void shouldLeaveCommunityAndLoseAccess()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        addMember(
+                communityId,
+                memberId,
+                "2026-01-02T00:00:00Z"
+        );
+
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/me",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM community_members
+                WHERE community_id = ?
+                  AND user_id = ?
+                """,
+                Integer.class,
+                communityId,
+                memberId
+        );
+
+        assertEquals(0, count);
+
+        // Сообщество больше не доступно
+        mockMvc.perform(get("/communities/{id}", communityId)
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Каналы тоже недоступны
+        mockMvc.perform(get(
+                        "/communities/{id}/channels",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isNotFound());
+
+        // Список участников недоступен
+        mockMvc.perform(get(
+                        "/communities/{id}/members",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isNotFound());
+
+        // Сообщество исчезает из личного списка
+        mockMvc.perform(get("/communities")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+
+        // Владелец по-прежнему видит сообщество
+        mockMvc.perform(get(
+                        "/communities/{id}/members",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].role")
+                        .value("owner"));
+
+        // Повторный выход возвращает 404
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/me",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+    }
+
+
+    @Test
+    void shouldRejectCommunityOwnerLeaving()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/me",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code")
+                        .value("owner_cannot_leave"));
+
+        Integer owners = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM community_members
+                WHERE community_id = ?
+                  AND user_id = ?
+                  AND role = 'owner'
+                """,
+                Integer.class,
+                communityId,
+                ownerId
+        );
+
+        assertEquals(1, owners);
+
+        mockMvc.perform(get("/communities/{id}", communityId)
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isOk());
+    }
+
+
+    @Test
+    void shouldRejectInvalidLeaveRequests()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID outsiderId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        // Неучастник
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/me",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(outsiderId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Несуществующее сообщество
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/me",
+                        UUID.randomUUID()
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Некорректный UUID
+        mockMvc.perform(delete(
+                        "/communities/not-a-uuid/members/me"
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Нет JWT
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/me",
+                        communityId
                 ))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code")

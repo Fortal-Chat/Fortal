@@ -54,4 +54,21 @@ public class CommunityMemberRepository {
                 communityId
         );
     }
+
+    public int deleteMember(
+            UUID communityId,
+            UUID userId
+    ) {
+        String sql = """
+                DELETE FROM community_members
+                WHERE community_id = ?
+                    AND user_id = ?
+                    AND role = 'member'
+                """;
+        return jdbcTemplate.update(
+                sql,
+                communityId,
+                userId
+        );
+    }
 }
