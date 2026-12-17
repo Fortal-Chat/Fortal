@@ -46,4 +46,18 @@ public class CommunityMemberController {
         );
         return ResponseEntity.noContent().build();
     }
+
+    @DeleteMapping("/{userId}")
+    public ResponseEntity<Void> remove(
+            @PathVariable UUID communityId,
+            @PathVariable UUID userId,
+            @AuthenticationPrincipal UUID requesterId
+    ) {
+        memberService.remove(
+                communityId,
+                requesterId,
+                userId
+        );
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -65,4 +65,33 @@ public class CommunityMemberService {
             throw new NotFoundException();
         }
     }
+
+    @Transactional
+    public void remove(
+            UUID communityId,
+            UUID requesterId,
+            UUID targetUserId
+    ) {
+        // Только владелец может исключать участников
+        communityService.requireOwner(communityId, requesterId);
+
+        // Проверяем состоит ли целевой пользователь в этом сообществе
+        String targetRole = communityRepository.findRole(
+                communityId,
+                targetUserId
+        ).orElseThrow(NotFoundException::new);
+
+        if("owner".equals(targetRole)){
+            throw new OwnerCannotLeaveException();
+        }
+
+        int deleted = memberRepository.deleteMember(
+                communityId,
+                targetUserId
+        );
+
+        if(deleted != 1) {
+            throw new NotFoundException();
+        }
+    }
 }

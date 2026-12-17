@@ -367,6 +367,266 @@ class CommunityMemberControllerTest extends BaseIntegrationTest {
         return id;
     }
 
+
+    @Test
+    void shouldRemoveMemberAndRevokeAccess()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        addMember(
+                communityId,
+                memberId,
+                "2026-01-02T00:00:00Z"
+        );
+
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/{userId}",
+                        communityId,
+                        memberId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM community_members
+                WHERE community_id = ?
+                  AND user_id = ?
+                """,
+                Integer.class,
+                communityId,
+                memberId
+        );
+
+        assertEquals(0, count);
+
+        // Исключённый пользователь больше
+        // не видит сообщество.
+        mockMvc.perform(get(
+                        "/communities/{id}",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Каналы также недоступны.
+        mockMvc.perform(get(
+                        "/communities/{id}/channels",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isNotFound());
+
+        // Список участников недоступен.
+        mockMvc.perform(get(
+                        "/communities/{id}/members",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isNotFound());
+
+        // Сообщество исчезает из списка пользователя.
+        mockMvc.perform(get("/communities")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()")
+                        .value(0));
+
+        // Владелец остаётся в сообществе.
+        mockMvc.perform(get(
+                        "/communities/{id}/members",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()")
+                        .value(1))
+                .andExpect(jsonPath("$.items[0].role")
+                        .value("owner"));
+    }
+
+
+    @Test
+    void shouldRejectRemovingOwnerOrUnknownMember()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID communityId = createCommunity(ownerId);
+
+        // Владелец пытается исключить себя.
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/{userId}",
+                        communityId,
+                        ownerId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code")
+                        .value("owner_cannot_leave"));
+
+        // Целевого пользователя нет в сообществе.
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/{userId}",
+                        communityId,
+                        UUID.randomUUID()
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Убеждаемся, что владелец остался.
+        Integer ownerCount = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM community_members
+                WHERE community_id = ?
+                  AND user_id = ?
+                  AND role = 'owner'
+                """,
+                Integer.class,
+                communityId,
+                ownerId
+        );
+
+        assertEquals(1, ownerCount);
+    }
+
+
+    @Test
+    void shouldAllowOnlyOwnerToRemoveMembers()
+            throws Exception {
+        UUID ownerId = createUser();
+        UUID memberId = createUser();
+        UUID targetId = createUser();
+        UUID outsiderId = createUser();
+
+        UUID communityId = createCommunity(ownerId);
+
+        addMember(
+                communityId,
+                memberId,
+                "2026-01-02T00:00:00Z"
+        );
+
+        addMember(
+                communityId,
+                targetId,
+                "2026-01-03T00:00:00Z"
+        );
+
+        // Обычный участник не может исключать других.
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/{userId}",
+                        communityId,
+                        targetId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(memberId)
+                        ))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code")
+                        .value("forbidden"));
+
+        // Посторонний получает 404.
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/{userId}",
+                        communityId,
+                        targetId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(outsiderId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Нет токена.
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/{userId}",
+                        communityId,
+                        targetId
+                ))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code")
+                        .value("unauthorized"));
+
+        // Некорректный UUID целевого пользователя.
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/not-a-uuid",
+                        communityId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Несуществующее сообщество.
+        mockMvc.perform(delete(
+                        "/communities/{id}/members/{userId}",
+                        UUID.randomUUID(),
+                        targetId
+                )
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                bearer(ownerId)
+                        ))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code")
+                        .value("not_found"));
+
+        // Проверяем, что предыдущие запросы
+        // не удалили целевого участника.
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM community_members
+                WHERE community_id = ?
+                  AND user_id = ?
+                """,
+                Integer.class,
+                communityId,
+                targetId
+        );
+
+        assertEquals(1, count);
+    }
+
+
     private UUID createCommunity(UUID ownerId)
             throws Exception {
         String response = mockMvc.perform(
