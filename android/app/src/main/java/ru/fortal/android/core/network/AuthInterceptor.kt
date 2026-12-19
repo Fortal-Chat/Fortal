@@ -17,12 +17,12 @@ class AuthInterceptor @Inject constructor(
 
         val path = originalRequest.url.encodedPath
 
-        val requiresAuthentication =
-            path == "/users/me" ||
-                    path == "/communities" ||
-                    path.startsWith("/communities/")
+        val isPublicEndpoint =
+            path.endsWith("/auth/login") ||
+                    path.endsWith("/auth/register") ||
+                    path.endsWith("/health")
 
-        if(!requiresAuthentication){
+        if (isPublicEndpoint) {
             return chain.proceed(originalRequest)
         }
 
