@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import ru.fortal.android.feature.communities.presentation.CommunitiesRoute
 import ru.fortal.android.feature.home.presentation.HomeScreen
 
 @Composable
@@ -18,7 +19,7 @@ fun MainNavHost(
         startDestination = MainDestination.Home
     ) {
         composable<MainDestination.Home> {
-            HomeScreen(
+            CommunitiesRoute(
                 username = username,
                 onLogout = onLogout
             )

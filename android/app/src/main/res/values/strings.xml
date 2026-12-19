@@ -33,4 +33,16 @@
     <string name="error_server">Ошибка сервера. Попробуйте позже</string>
     <string name="error_unknown">Неизвестная ошибка. Попробуйте ещё раз</string>
 
+
+    <string name="communities_title">Сообщества</string>
+    <string name="communities_create">Создать</string>
+    <string name="communities_empty_title">У вас пока нет сообществ</string>
+    <string name="communities_empty_hint">Создайте своё первое сообщество</string>
+    <string name="communities_new_title">Новое сообщество</string>
+    <string name="communities_name">Название сообщества</string>
+    <string name="communities_name_hint">От 2 до 100 символов</string>
+    <string name="communities_cancel">Отмена</string>
+    <string name="communities_creating">Создаём…</string>
+    <string name="communities_item_subtitle">Сообщество</string>
+
 </resources>

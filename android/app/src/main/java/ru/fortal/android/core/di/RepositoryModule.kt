@@ -6,8 +6,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import ru.fortal.android.data.local.security.AndroidTokenStorage
 import ru.fortal.android.data.repository.AuthRepositoryImpl
+import ru.fortal.android.data.repository.CommunitiesRepositoryImpl
 import ru.fortal.android.data.repository.SessionRepositoryImpl
 import ru.fortal.android.domain.repository.AuthRepository
+import ru.fortal.android.domain.repository.CommunitiesRepository
 import ru.fortal.android.domain.repository.SessionRepository
 import ru.fortal.android.domain.security.TokenStorage
 import javax.inject.Singleton
@@ -32,4 +34,10 @@ abstract class RepositoryModule {
     abstract fun bindSessionRepository(
         impl: SessionRepositoryImpl
     ): SessionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCommunitiesRepository(
+        impl: CommunitiesRepositoryImpl
+    ): CommunitiesRepository
 }

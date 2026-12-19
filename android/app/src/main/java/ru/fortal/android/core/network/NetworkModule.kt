@@ -16,6 +16,7 @@ import javax.inject.Singleton
 
 import okhttp3.logging.HttpLoggingInterceptor
 import ru.fortal.android.BuildConfig
+import ru.fortal.android.data.remote.communities.CommunitiesApi
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -81,5 +82,13 @@ object NetworkModule {
         retrofit: Retrofit
     ): UserApi {
         return retrofit.create(UserApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideCommunitiesApi(
+        retrofit: Retrofit
+    ): CommunitiesApi {
+        return retrofit.create(CommunitiesApi::class.java)
     }
 }
