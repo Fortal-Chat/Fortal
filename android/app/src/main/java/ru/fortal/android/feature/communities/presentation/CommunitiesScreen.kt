@@ -1,5 +1,6 @@
 package ru.fortal.android.feature.communities.presentation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,12 +35,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.fortal.android.R
 import ru.fortal.android.domain.model.AuthError
+import ru.fortal.android.domain.model.Community
 import ru.fortal.android.feature.auth.presentation.toUiText
 
 @Composable
 fun CommunitiesRoute(
     username: String,
     onLogout: () -> Unit,
+    onOpenCommunity: (Community) -> Unit,
     viewModel: CommunitiesViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -54,6 +57,7 @@ fun CommunitiesRoute(
         username = username,
         state = state,
         onLogout = onLogout,
+        onOpenCommunity = onOpenCommunity,
         onRefresh = viewModel::loadCommunities,
         onShowCreate = viewModel::showCreateDialog,
         onHideCreate = viewModel::hideCreateDialog,
@@ -67,6 +71,7 @@ fun CommunitiesScreen(
     username: String,
     state: CommunitiesUiState,
     onLogout: () -> Unit,
+    onOpenCommunity: (Community) -> Unit,
     onRefresh: () -> Unit,
     onShowCreate: () -> Unit,
     onHideCreate: () -> Unit,
@@ -223,7 +228,11 @@ fun CommunitiesScreen(
                         key = { it.id }
                     ) { community ->
                         Card(
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onOpenCommunity(community)
+                                }
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp)

@@ -48,4 +48,26 @@ data class ChannelsUiState(
 
             return ChannelNameValidator.isValid(name)
         }
+
+    val canOpenDialog: Boolean
+        get() = communityId != null &&
+                isOwner &&
+                !isLoading &&
+                !isBusy &&
+                !sessionExpired &&
+                dialog == null
+
+    val isNameInvalid: Boolean
+        get() = when (val current = dialog) {
+            is ChannelDialogState.Create ->
+                current.name.isNotEmpty() &&
+                        !ChannelNameValidator.isValid(current.name)
+
+            is ChannelDialogState.Rename ->
+                current.name.isNotEmpty() &&
+                        !ChannelNameValidator.isValid(current.name)
+
+            else -> false
+        }
+
 }

@@ -159,15 +159,7 @@ class ChannelsViewModel @Inject constructor(
         }
     }
 
-    private fun canOpenDialog(): Boolean =
-        _uiState.value.let {
-            it.communityId != null &&
-                    it.isOwner &&
-                    !it.isLoading &&
-                    !it.isBusy &&
-                    !it.sessionExpired &&
-                    it.dialog == null
-        }
+    private fun canOpenDialog(): Boolean = _uiState.value.canOpenDialog
 
     // Ввод и валидация
 

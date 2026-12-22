@@ -473,4 +473,25 @@ class ChannelsViewModelTest {
         assertTrue(viewModel.uiState.value.sessionExpired)
         assertEquals(0, repository.listCalls)
     }
+
+
+    @Test
+    fun `channel name validation updates while typing`() = runTest {
+        val viewModel = createViewModel()
+
+        open(viewModel)
+        runCurrent()
+
+        viewModel.showCreateDialog()
+        viewModel.onNameChanged("My Channel")
+
+        assertTrue(viewModel.uiState.value.isNameInvalid)
+        assertFalse(viewModel.uiState.value.canSubmitName)
+
+        viewModel.onNameChanged("my-channel")
+
+        assertFalse(viewModel.uiState.value.isNameInvalid)
+        assertTrue(viewModel.uiState.value.canSubmitName)
+    }
+
 }
