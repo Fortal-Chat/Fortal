@@ -27,7 +27,7 @@ interface ChannelsApi {
         @Body request: ChannelNameRequestDto
     ): Response<ChannelDto>
 
-    @DELETE("channel/{channel_id}")
+    @DELETE("channels/{channel_id}")
     suspend fun deleteChannel(
         @Path("channel_id") channelId: String
     ): Response<Unit>
