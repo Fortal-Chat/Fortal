@@ -97,6 +97,22 @@ class AuthInterceptorTest {
         )
     }
 
+    @Test
+    fun `communities endpoint receives JWT`() {
+        tokenStorage.token = "test-jwt"
+
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        execute("/communities")
+
+        val request = server.takeRequest()
+
+        assertEquals(
+            "Bearer test-jwt",
+            request.getHeader("Authorization")
+        )
+    }
+
     private fun execute(path: String) {
         val request = Request.Builder()
             .url(server.url(path))
