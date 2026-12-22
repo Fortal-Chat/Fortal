@@ -45,4 +45,8 @@
     <string name="communities_creating">Создаём…</string>
     <string name="communities_item_subtitle">Сообщество</string>
 
+    <string name="error_channel_name_taken">Канал с таким названием уже существует</string>
+    <string name="error_forbidden">Недостаточно прав для этого действия</string>
+    <string name="error_not_found">Объект не найден или больше недоступен</string>
+
 </resources>

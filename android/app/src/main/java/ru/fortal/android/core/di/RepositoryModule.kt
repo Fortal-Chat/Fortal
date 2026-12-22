@@ -6,9 +6,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import ru.fortal.android.data.local.security.AndroidTokenStorage
 import ru.fortal.android.data.repository.AuthRepositoryImpl
+import ru.fortal.android.data.repository.ChannelsRepositoryImpl
 import ru.fortal.android.data.repository.CommunitiesRepositoryImpl
 import ru.fortal.android.data.repository.SessionRepositoryImpl
 import ru.fortal.android.domain.repository.AuthRepository
+import ru.fortal.android.domain.repository.ChannelsRepository
 import ru.fortal.android.domain.repository.CommunitiesRepository
 import ru.fortal.android.domain.repository.SessionRepository
 import ru.fortal.android.domain.security.TokenStorage
@@ -40,4 +42,10 @@ abstract class RepositoryModule {
     abstract fun bindCommunitiesRepository(
         impl: CommunitiesRepositoryImpl
     ): CommunitiesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChannelsRepository(
+        impl: ChannelsRepositoryImpl
+    ): ChannelsRepository
 }
