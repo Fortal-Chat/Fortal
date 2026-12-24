@@ -9,4 +9,7 @@ sealed interface AuthError {
     data object NetworkError: AuthError
     data object ServerError: AuthError
     data object UnknownError: AuthError
+    data object ChannelNameTaken : AuthError
+    data object Forbidden : AuthError
+    data object NotFound : AuthError
 }

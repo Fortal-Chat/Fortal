@@ -45,4 +45,24 @@
     <string name="communities_creating">Создаём…</string>
     <string name="communities_item_subtitle">Сообщество</string>
 
+    <string name="error_channel_name_taken">Канал с таким названием уже существует</string>
+    <string name="error_forbidden">Недостаточно прав для этого действия</string>
+    <string name="error_not_found">Объект не найден или больше недоступен</string>
+
+
+    <string name="channels_title">Каналы</string>
+    <string name="channels_back">Назад</string>
+    <string name="channels_create">Создать</string>
+    <string name="channels_empty">В этом сообществе пока нет каналов</string>
+    <string name="channels_name">Название канала</string>
+    <string name="channels_name_hint">От 1 до 32 символов: a–z, 0–9, _ и -</string>
+    <string name="channels_create_title">Создать канал</string>
+    <string name="channels_rename_title">Переименовать канал</string>
+    <string name="channels_rename">Изменить</string>
+    <string name="channels_delete">Удалить</string>
+    <string name="channels_delete_title">Удаление канала</string>
+    <string name="channels_delete_message">Удалить канал «%1$s» и все его сообщения? Это действие нельзя отменить.</string>
+    <string name="channels_save">Сохранить</string>
+    <string name="channels_cancel">Отмена</string>
+
 </resources>

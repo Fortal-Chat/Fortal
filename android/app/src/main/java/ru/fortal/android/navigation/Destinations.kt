@@ -15,4 +15,11 @@ sealed interface MainDestination {
 
     @Serializable
     data object Home : MainDestination
+
+    @Serializable
+    data class Channels(
+        val communityId: String,
+        val communityName: String,
+        val ownerId: String
+    ) : MainDestination
 }

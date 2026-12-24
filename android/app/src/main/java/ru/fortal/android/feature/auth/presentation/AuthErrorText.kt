@@ -45,4 +45,20 @@ fun AuthError.toUiText(): UiText = when (this) {
         UiText.StringResource(
             R.string.error_unknown
         )
+
+    AuthError.ChannelNameTaken ->
+        UiText.StringResource(
+            R.string.error_channel_name_taken
+        )
+
+    AuthError.Forbidden ->
+        UiText.StringResource(
+            R.string.error_forbidden
+        )
+
+    AuthError.NotFound ->
+        UiText.StringResource(
+            R.string.error_not_found
+        )
+
 }
